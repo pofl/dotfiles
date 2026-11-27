@@ -141,15 +141,9 @@ prwt() {
     return 1
   fi
 
-  echo "Fetching pull request #$pr_number ('$branch_name')..." >&2
-  git fetch origin "pull/${pr_number}/head" || {
-    echo "Error: Could not fetch pull request #$pr_number from origin" >&2
-    return 1
-  }
-
   mkdir --parents "$worktrees_root" || return 1
-  echo "Creating worktree for pull request #$pr_number at '$wt_path'..." >&2
-  git worktree add -b "$branch_name" "$wt_path" FETCH_HEAD >&2 || return 1
+  echo "Checking out pull request #$pr_number ('$branch_name') at '$wt_path'..." >&2
+  gh pr checkout "$pr_number" --worktree "$wt_path" >&2 || return 1
   printf '%s\n' "$wt_path"
 }
 
