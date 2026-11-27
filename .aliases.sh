@@ -107,11 +107,11 @@ mkwt() {
   local wt_path="${worktrees_root}/${branch_name}"
 
   echo "Creating worktree for branch '$branch_name' at '$wt_path' from '$base_ref'..." >&2
-  mkdir --parents "$worktrees_root"
+  mkdir --parents "$worktrees_root" || return 1
 
   # Create the worktree without tracking an upstream branch.
-  git worktree add --no-track -b "$branch_name" "$wt_path" "$base_ref" >&2
-  code "$wt_path"
+  git worktree add --no-track -b "$branch_name" "$wt_path" "$base_ref" >&2 || return 1
+  printf '%s\n' "$wt_path"
 }
 
 prwt() {
@@ -150,7 +150,7 @@ prwt() {
   mkdir --parents "$worktrees_root" || return 1
   echo "Creating worktree for pull request #$pr_number at '$wt_path'..." >&2
   git worktree add -b "$branch_name" "$wt_path" FETCH_HEAD >&2 || return 1
-  code "$wt_path"
+  printf '%s\n' "$wt_path"
 }
 
 alias www='python3 -m http.server 80' # start a web server in any folder you'd like
