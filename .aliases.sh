@@ -75,6 +75,21 @@ alias oc='opencode'
 alias ow='opencode web'
 alias setdotenv='export $(grep -v '^#' ./.env | xargs)'
 
+_worktrees_root() {
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Error: Not a git repository" >&2
+    return 1
+  fi
+
+  local git_common_dir
+  git_common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || {
+    echo "Error: Could not resolve repository root" >&2
+    return 1
+  }
+
+  printf '%s.worktrees\n' "${git_common_dir%/.git}"
+}
+
 mkwt() {
   # Ensure we have a branch name
   local branch_name="$1"
@@ -83,29 +98,12 @@ mkwt() {
     return 1
   fi
 
-  # Ensure we are in a git repository
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "Error: Not a git repository" >&2
-    return 1
-  fi
+  local worktrees_root
+  worktrees_root=$(_worktrees_root) || return 1
 
   # Use the optional second arg as the new branch's starting point; with origin/main as fallback.
   local base_ref="${2:-origin/main}"
 
-  # Locate the main repo by asking Git for the shared .git directory as an absolute path. This is necessary because the
-  # new worktree should be created in the canonical location even if this function is called from inside another
-  # worktree.
-  local git_common_dir
-  git_common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || {
-    echo "Error: Could not resolve repository root" >&2
-    return 1
-  }
-
-  # Strip the trailing /.git to get the main repository checkout path, which is where the .worktrees directory belongs.
-  local repo_root="${git_common_dir%/.git}"
-
-  # Build the canonical worktrees directory under the main repository.
-  local worktrees_root="${repo_root}.worktrees"
   local wt_path="${worktrees_root}/${branch_name}"
 
   echo "Creating worktree for branch '$branch_name' at '$wt_path' from '$base_ref'..." >&2
@@ -123,10 +121,8 @@ prwt() {
     return 1
   fi
 
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "Error: Not a git repository" >&2
-    return 1
-  fi
+  local worktrees_root
+  worktrees_root=$(_worktrees_root) || return 1
 
   local branch_name
   branch_name=$(gh pr view "$pr_number" --json headRefName --jq .headRefName) || {
@@ -138,14 +134,6 @@ prwt() {
     return 1
   fi
 
-  local git_common_dir
-  git_common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || {
-    echo "Error: Could not resolve repository root" >&2
-    return 1
-  }
-
-  local repo_root="${git_common_dir%/.git}"
-  local worktrees_root="${repo_root}.worktrees"
   local wt_path="${worktrees_root}/${branch_name}"
 
   if [[ -e "$wt_path" ]]; then
