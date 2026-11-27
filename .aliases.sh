@@ -26,7 +26,8 @@ if [ -d "$HOME/.cargo/env" ]; then
 fi
 
 # podman registry credentials. See `man podman-login`
-export REGISTRY_AUTH_FILE="$HOME/.config/containers/auth.json"
+export REGISTRY_AUTH_FILE="$HOME/.docker/config.json"
+alias gar='gcloud auth print-access-token | podman login --compat-auth-file ~/.docker/config.json -u oauth2accesstoken --password-stdin europe-docker.pkg.dev'
 
 if [ -d $java_home ]; then
   export PATH=$PATH:$JAVA_HOME/bin
