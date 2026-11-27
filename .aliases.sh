@@ -116,6 +116,55 @@ mkwt() {
   code "$wt_path"
 }
 
+prwt() {
+  local pr_number="$1"
+  if [[ ! "$pr_number" =~ ^[0-9]+$ || "$#" -ne 1 ]]; then
+    echo "Usage: prwt <pull_request_number>" >&2
+    return 1
+  fi
+
+  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    echo "Error: Not a git repository" >&2
+    return 1
+  fi
+
+  local branch_name
+  branch_name=$(gh pr view "$pr_number" --json headRefName --jq .headRefName) || {
+    echo "Error: Could not resolve pull request #$pr_number" >&2
+    return 1
+  }
+  if [[ -z "$branch_name" ]]; then
+    echo "Error: Pull request #$pr_number has no branch name" >&2
+    return 1
+  fi
+
+  local git_common_dir
+  git_common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || {
+    echo "Error: Could not resolve repository root" >&2
+    return 1
+  }
+
+  local repo_root="${git_common_dir%/.git}"
+  local worktrees_root="${repo_root}.worktrees"
+  local wt_path="${worktrees_root}/${branch_name}"
+
+  if [[ -e "$wt_path" ]]; then
+    echo "Error: Worktree path already exists: $wt_path" >&2
+    return 1
+  fi
+
+  echo "Fetching pull request #$pr_number ('$branch_name')..." >&2
+  git fetch origin "pull/${pr_number}/head" || {
+    echo "Error: Could not fetch pull request #$pr_number from origin" >&2
+    return 1
+  }
+
+  mkdir --parents "$worktrees_root" || return 1
+  echo "Creating worktree for pull request #$pr_number at '$wt_path'..." >&2
+  git worktree add -b "$branch_name" "$wt_path" FETCH_HEAD >&2 || return 1
+  code "$wt_path"
+}
+
 alias www='python3 -m http.server 80' # start a web server in any folder you'd like
 alias ipe='curl ipinfo.io/ip' # display external IP
 alias ipi='ipconfig getifaddr en0' # display internal IP
